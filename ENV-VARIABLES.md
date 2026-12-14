@@ -120,6 +120,29 @@ Both must send `Authorization: Bearer <CRON_SECRET>`.
    and add the address to `manifest.json` > `host_permissions` and `content_scripts` > `matches`.
 5. Line 5 of `HOW-IT-WORKS.md`.
 
+## Moving the project to another Vercel team
+
+A project transfer (Settings > General > Transfer Project) carries the project's own variables, the
+`kr-seo-dashboard.vercel.app` address, the deployments and the GitHub link. It does **not** carry the Upstash Redis
+database or the five variables it created (`KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`,
+`KV_URL`, `REDIS_URL`), and Vercel refuses the transfer while the project is still connected to it. So:
+
+1. You need to be an owner of the current team and a member of the target team (a Pro team).
+2. Back up Redis (every key, read-only) and don't push to `main` until step 7: a deployment made while Redis is
+   disconnected runs without it.
+3. Storage > `kr-dashboard-redis` > Projects > disconnect `kr-seo-dashboard`. The live deployment keeps working.
+4. Transfer the project to the target team.
+5. Give it Redis again, either way:
+   - **Move the same database:** Integrations > Upstash > Manage > Settings > Transfer Integration (target team
+     has no Upstash yet), or Storage > `kr-dashboard-redis` > Settings > Transfer Database (target team already
+     has Upstash). Data stays. If no Transfer option is shown, use the next way.
+   - **New database + copy:** target team > Storage > Create Database > Upstash for Redis, region Washington,
+     D.C. (iad1), Free plan, eviction off. Then copy every key from the old database (or the backup) into it.
+6. Target team > Storage > the database > Connect to Project > `kr-seo-dashboard`, Production + Preview. Vercel
+   adds the five `KV_*`/`REDIS_URL` variables itself; never add them by hand.
+7. Redeploy, then check that Manage access shows the full list (it comes from Redis).
+8. If the target team is on Pro, move the 30-minute jobs back to Vercel cron (see "Scheduled jobs").
+
 ## Keep safe
 
 - Never commit values: this repo is public, and Google disables service-account keys it finds in public code.
