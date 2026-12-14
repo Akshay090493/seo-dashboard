@@ -7,14 +7,14 @@
 import { useEffect, useMemo, useState } from "react";
 import type { GscData, Ga4Data } from "@/lib/types";
 import type { Compare } from "@/lib/dates";
+import { rangeLabel } from "@/lib/dateLabels";
 import { buildSummary, type IdxDays, type Move, type Pointer, type SignalsInput, type SocialInput } from "@/lib/insights";
 import { downloadCsv } from "./ui";
 import { FRESH, cachedFetch } from "@/lib/clientCache";
 
 const SHOW = 5;
 
-const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const span = (r: { startDate: string; endDate: string }) => `${fmt(r.startDate)}–${fmt(r.endDate)}`;
+const span = rangeLabel;
 
 function openStudy(m: Move) {
   if (!m.study) return;

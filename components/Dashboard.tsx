@@ -6,6 +6,7 @@ import type { GscData, Ga4Data, Properties, Sources } from "@/lib/types";
 import { indexScanSource, loadIndexCache, peekIndexCache } from "@/lib/indexCache";
 import { downloadJson, fileSafe } from "@/lib/evidence";
 import { DEFAULT_DAYS, MAX_DAYS, yoyAllowed, type Compare } from "@/lib/dates";
+import { dayLabel, rangeLabel } from "@/lib/dateLabels";
 import { urlInProperty } from "@/lib/url";
 import { FRESH, cachedFetch, clearCache, setCacheUser } from "@/lib/clientCache";
 import { Lede, SourcesProvider } from "./ui";
@@ -114,10 +115,10 @@ function siteOf(raw: string | null): string {
   }
 }
 
-/* ---------------- Short dates for the status line ---------------- */
+/* ---------------- Dates for the top bar and the status line ---------------- */
 
-const dshort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const dspan = (r: { startDate: string; endDate: string }) => `${dshort(r.startDate)}–${dshort(r.endDate)}`;
+const dshort = dayLabel;
+const dspan = rangeLabel;
 const tzShort = (tz: string) => (/Calcutta|Kolkata/.test(tz) ? "IST" : /Los_Angeles/.test(tz) ? "Pacific time" : tz);
 /** "14:41" today, "25 Nov, 14:41" for a saved copy from an earlier day. */
 const updatedText = (d: Date) =>
@@ -212,6 +213,10 @@ const TOPBAR_CSS = `
 .topbar .tb-tabs::-webkit-scrollbar { display: none; }
 .tb-tabs .tab { flex: 0 0 auto; }
 .tb-tabs .tb-sep { flex: 0 0 auto; width: 1px; height: 18px; align-self: center; margin: 0 6px; background: #dadce0; }
+.topbar .tb-range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 34px; box-sizing: border-box; padding: 6px 12px; border-radius: 8px; background: #f1f3f4; color: #202124; font-size: 13px; line-height: 1.4; }
+.topbar .tb-range-item { white-space: nowrap; }
+.topbar .tb-range-name { font-weight: 600; color: #5f6368; margin-right: 6px; }
+.topbar .tb-range-vs { color: #5f6368; }
 `;
 
 /* ---------------- Top bar pieces ---------------- */
@@ -737,7 +742,7 @@ export default function Dashboard() {
   const typeLabel = SEARCH_TYPES.find(([id]) => id === searchType)?.[1] || "Web";
   const summaryText = compareMode
     ? "Compare months"
-    : `${periodLabel} vs ${compare === "yoy" ? "same days last year" : "previous period"} · ${typeLabel} search`;
+    : `${periodLabel}${gsc && !creator ? ` (${dspan(gsc.range)})` : ""} vs ${compare === "yoy" ? "same days last year" : "previous period"} · ${typeLabel} search`;
 
   const summaryButton = (
     <button
@@ -843,8 +848,9 @@ export default function Dashboard() {
           {/* Website, dates, look-up and actions: fold away once you scroll */}
           <div className={`tb-fold${compact ? " tb-folded" : ""}`} aria-hidden={compact}>
             <div className="tb-fold-inner">
-              {/* Row 2: which website, which dates */}
-              <div className="tb-row" style={{ alignItems: "stretch" }}>
+              {/* Row 2: which website, which dates. Normal view: Website above Dates, each on its own line, with the
+                  exact dates shown next to the date pickers. Compare months: both side by side. */}
+              <div className="tb-row" style={compareMode ? { alignItems: "stretch" } : { flexDirection: "column", alignItems: "stretch", gap: 12 }}>
                 <Group title="Website">
                   <label className="control">
                     <span style={SR_ONLY}>Search Console property</span>
@@ -866,7 +872,7 @@ export default function Dashboard() {
                   {!creator && (
                     <label className="control">
                       <span style={SR_ONLY}>GA4 property</span>
-                      <select value={ga4} onChange={(e) => setGa4(e.target.value)} disabled={!props} style={{ minWidth: 220, maxWidth: 340 }}>
+                      <select value={ga4} onChange={(e) => setGa4(e.target.value)} disabled={!props} style={{ minWidth: 220, maxWidth: 460 }}>
                         <option value="">No GA4 property</option>
                         {props?.ga4.map((p) => (
                           <option key={p.id} value={p.id}>{p.name} ({p.account})</option>
@@ -876,7 +882,7 @@ export default function Dashboard() {
                   )}
                 </Group>
 
-                <Divider hidden={narrow} />
+                <Divider hidden={narrow || !compareMode} />
 
                 {compareMode ? (
                   <Group title="Dates" grow>
@@ -938,6 +944,28 @@ export default function Dashboard() {
                         ))}
                       </select>
                     </label>
+
+                    {/* The exact days the numbers cover, with the year (social profiles show theirs in their own view) */}
+                    {!creator && (
+                      <div className="tb-range" aria-live="polite" title="The exact days the numbers below cover">
+                        {gsc ? (
+                          <>
+                            <span className="tb-range-item">
+                              <span className="tb-range-name">Search Console</span>
+                              {dspan(gsc.range)} <span className="tb-range-vs">vs {dspan(gsc.previousRange)}</span>
+                            </span>
+                            {ga && (
+                              <span className="tb-range-item">
+                                <span className="tb-range-name">GA4</span>
+                                {dspan(ga.range)}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="tb-range-vs">Loading dates…</span>
+                        )}
+                      </div>
+                    )}
                   </Group>
                 )}
               </div>
@@ -1039,9 +1067,8 @@ export default function Dashboard() {
               {updated && (
                 <p className="status-line" title="Every figure has a Source button showing the Google API call behind it.">
                   Updated {updatedText(updated)}
-                  {gsc && ` · Search ${dspan(gsc.range)} vs ${dspan(gsc.previousRange)}`}
-                  {gsc?.dataThrough && ` · complete to ${dshort(gsc.dataThrough)}`}
-                  {ga?.timeZone && ` · GA4 in ${tzShort(ga.timeZone)}`}
+                  {gsc?.dataThrough && ` · Search Console complete to ${dshort(gsc.dataThrough)}`}
+                  {ga?.timeZone && ` · GA4 dates in ${tzShort(ga.timeZone)}`}
                   {loading && gsc && " · checking for newer numbers…"}
                 </p>
               )}

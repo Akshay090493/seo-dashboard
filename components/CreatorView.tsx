@@ -14,6 +14,7 @@
 // Numbers come from /api/gsc/creator (Search Console) with Source buttons, like the rest of the dashboard.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Compare } from "@/lib/dates";
+import { dayLabel, rangeLabel } from "@/lib/dateLabels";
 import type { CreatorResponse, CRow, CTotals } from "@/app/api/gsc/creator/route";
 import {
   KIND_LABEL, PROFILE_TYPES, QUESTION, brandRoot, contentType, countryName, creatorInfo, creatorLabel, queryKind, squash, type QueryKind,
@@ -64,8 +65,8 @@ function rememberName(site: string, handle: string | null) {
 /* ---------------- Small helpers ---------------- */
 
 const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const fmtShort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const span = (r: { startDate: string; endDate: string }) => `${fmtShort(r.startDate)}–${fmtShort(r.endDate)}`;
+const fmtShort = dayLabel;
+const span = rangeLabel;
 const share = (a: number, b: number) => (b ? a / b : 0);
 const title = (s: string) => s.toLowerCase().replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const quote = (list: string[]) => list.map((q) => `“${q}”`).join(", ").replace(/, ([^,]*)$/, " and $1");
