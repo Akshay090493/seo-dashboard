@@ -1,0 +1,13 @@
+
+{
+  "manifest_version": 3,
+  "name": "KR Search Dashboard capture",
+  "version": "1.3.1",
+  "description": "Copies Search Console's Page indexing, Crawl stats and Generative AI reports (impressions and clicks) into the KR Search Dashboard, and the Generative AI report of social profiles.",
+  "permissions": ["alarms", "storage", "tabs", "scripting"],
+  "host_permissions": ["https://search.google.com/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_page": "options.html",
+  "action": { "default_title": "KR Search Dashboard capture", "default_popup": "options.html" }
+}
