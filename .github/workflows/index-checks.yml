@@ -3,7 +3,8 @@
 #   :05 and :35 (UTC)  -> /api/cron/index-plan
 #   :20 and :50 (UTC)  -> /api/cron/index-run
 # Needs the repository secret CRON_SECRET (Settings > Secrets and variables > Actions), same value as in Vercel.
-# When the project moves to Vercel Pro: put the "crons" block back in vercel.json (see ENV-VARIABLES.md) and delete this file.
+# On Vercel Pro this keeps working as is. Optional: put the "crons" block back in vercel.json (see ENV-VARIABLES.md)
+# and delete this file in the same commit, so the jobs never run twice.
 name: Index checks
 
 on:
