@@ -18,7 +18,7 @@ fills in one row per line.
 | Address | https://kr-seo-dashboard.vercel.app |
 | Google Cloud | project DD-KR-Dash (`dd-kr-dash`): sign-in client "SEO Dashboard Web", service accounts `index-checker` and `sheets-reader` |
 | Data | Google Sheets in the "SEO Dashboard" shared drive (control Sheet "SEO Dashboard – Control") |
-| Shared storage | Upstash Redis `upstash-kv-copper-bell` (made in the Vercel team `himanshusingh60120s-projects`; its address and token are pasted here by hand) |
+| Shared storage | Upstash Redis `kr-dashboard-redis` (Free plan, region iad1) in this team's Vercel > Storage, connected to the project: Vercel manages its `KV_*` and `REDIS_URL` variables, so don't paste them by hand |
 | Scheduled jobs | GitHub Actions `.github/workflows/index-checks.yml` (see "Scheduled jobs" below) |
 
 ## Required: the dashboard doesn't work without these
@@ -32,8 +32,8 @@ fills in one row per line.
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Prod | The whole key file (JSON, on one line) of `index-checker@dd-kr-dash.iam.gserviceaccount.com`. Reads and writes the Sheets, creates property Sheets in Drive, and runs the daily URL Inspection checks | Google Cloud > IAM > Service accounts > index-checker > Keys > Add key (JSON) | Nothing, if the new key is for the same account |
 | `INDEX_SHEET_ID` | Prod | ID of the "SEO Dashboard – Control" Sheet (the part of its link between `/d/` and `/edit`) | The Sheet's link | Points the dashboard at a different set of Sheets |
 | `CRON_SECRET` | Prod | The scheduled jobs must send `Authorization: Bearer <CRON_SECRET>`; any other call is refused | Any random string | While on Hobby, put the same value in GitHub > Settings > Secrets and variables > Actions > `CRON_SECRET` |
-| `KV_REST_API_URL` | Prod + Preview | Upstash Redis REST address (`UPSTASH_REDIS_REST_URL` also works) | Vercel > Storage > the Upstash database > Quickstart (.env.local) | — |
-| `KV_REST_API_TOKEN` | Prod + Preview | Upstash Redis REST token, read/write (`UPSTASH_REDIS_REST_TOKEN` also works) | Same place | — |
+| `KV_REST_API_URL` | Prod + Preview | Upstash Redis REST address (`UPSTASH_REDIS_REST_URL` also works) | Added by Vercel when the Upstash database is connected to the project (Storage > database > Connect to Project) | Points the dashboard at another database: copy the keys over first |
+| `KV_REST_API_TOKEN` | Prod + Preview | Upstash Redis REST token, read/write (`UPSTASH_REDIS_REST_TOKEN` also works) | Same (added by the connection) | — |
 
 What Redis holds: the Manage access list (`access:config`), each person's weekly-report sites (`weekly:sites:*`), saved
 Search Console connections (`gsc-cred:*`), Manage access email codes, crawl-activity jobs, site-investigation results
@@ -74,6 +74,9 @@ those tools stop working.
 | `SITE_CHECK_ALLOWED_HOSTS` | Limits site checks to these hosts (comma-separated) | Any host in your Search Console properties |
 | `WEEKLY_GA4` | Fixes the GA4 property for a weekly-report site: `name=123456789,other.com=987654321` | Found automatically |
 
+Upstash Free plan: 500,000 commands a month, 10,000 a second, 250 MB of data (Vercel > Storage > kr-dashboard-redis >
+Usage shows how much is used).
+
 Not set by hand: `NODE_ENV` and `VERCEL_*` (Vercel sets them). The Upstash integration also adds `KV_URL`, `REDIS_URL`
 and `KV_REST_API_READ_ONLY_TOKEN`; the code doesn't read them. Access admins are fixed in `lib/accessList.ts`, not in
 an env variable.
@@ -93,8 +96,10 @@ Both must send `Authorization: Bearer <CRON_SECRET>`.
   (`.github/workflows/index-checks.yml`) calls the two addresses at the same times. Free for a public repo. It needs the
   repository secret `CRON_SECRET`. GitHub may start a scheduled run a few minutes late. It pauses schedules in a public
   repo after 60 days without commits (Actions tab > enable it again).
-- **When the project moves to Vercel Pro:** put this back in `vercel.json` and delete the workflow file, so the jobs
-  don't run twice:
+- **When the team is upgraded to Vercel Pro:** nothing has to change. The project, address, variables, Redis and the
+  GitHub Actions scheduler all keep working. Upgrade this team in place (Settings > Billing) rather than moving the
+  project to another team: the Upstash database belongs to this team's Vercel Storage. Optional, for exact timing:
+  in ONE commit put this back in `vercel.json` and delete the workflow file, so the jobs never run twice:
 
 ```json
 {
