@@ -1,0 +1,52 @@
+# Calls the dashboard's index-check jobs every 30 minutes while the Vercel project is on the Hobby plan,
+# which only allows daily Vercel cron jobs. Same times and calls as the Pro setup in vercel.json:
+#   :05 and :35 (UTC)  -> /api/cron/index-plan
+#   :20 and :50 (UTC)  -> /api/cron/index-run
+# Needs the repository secret CRON_SECRET (Settings > Secrets and variables > Actions), same value as in Vercel.
+# When the project moves to Vercel Pro: put the "crons" block back in vercel.json (see ENV-VARIABLES.md) and delete this file.
+name: Index checks
+
+on:
+  schedule:
+    - cron: "5,35 * * * *"
+    - cron: "20,50 * * * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job to run now"
+        required: true
+        default: index-plan
+        type: choice
+        options: [index-plan, index-run]
+
+permissions: {}
+
+concurrency:
+  group: index-checks-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Call the dashboard
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          DASH_URL: https://kr-seo-dashboard.vercel.app
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_JOB: ${{ inputs.job }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "::error::Add the repository secret CRON_SECRET (same value as in Vercel)."; exit 1; fi
+          case "$SCHEDULE" in
+            "5,35 * * * *") JOB=index-plan ;;
+            "20,50 * * * *") JOB=index-run ;;
+            *) JOB="$INPUT_JOB" ;;
+          esac
+          case "$JOB" in index-plan|index-run) ;; *) echo "::error::Unknown job '$JOB'"; exit 1 ;; esac
+          echo "Calling /api/cron/$JOB"
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 320 -H "Authorization: Bearer $CRON_SECRET" "$DASH_URL/api/cron/$JOB") || code=000
+          echo "HTTP $code"
+          head -c 3000 body.json || true
+          echo
+          [ "$code" -ge 200 ] && [ "$code" -lt 400 ]
